@@ -12,13 +12,20 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
+import torch
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import src.config  # noqa: F401  # HF_ENDPOINT 镜像 + D 盘缓存
+
+# mteb 数据集经 hf-mirror 会 308 重定向回 huggingface.co，丢 X-Repo-Commit 头导致下载失败。
+# 这里强制直连官方源（实测直连可用）；模型权重已在 D 盘缓存，不受影响。
+os.environ["HF_ENDPOINT"] = "https://huggingface.co"
 
 from mteb import evaluate, get_tasks
 from sentence_transformers import SentenceTransformer
@@ -59,7 +66,11 @@ def main():
     ap.add_argument("--output-folder", default="", help="mteb 结果目录（空=默认 data/mteb_results）")
     args = ap.parse_args()
 
-    model = SentenceTransformer(args.model)
+    model = SentenceTransformer(args.model, device="cuda")
+    # 8GB 卡跑 mteb 长语料会 OOM：BGE-M3 默认 max_seq_length=8192 + fp32。
+    # 按 C-MTEB 标准口径限长 512，并转 fp16 半精度，显存降约一半。
+    model.max_seq_length = 512
+    model = model.half()
     if args.tasks:
         tasks = args.tasks
     elif args.lang == "cn":

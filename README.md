@@ -100,6 +100,31 @@ python scripts/eval_ablation.py   # 检索消融 + Hit Rate（加载 BGE-M3 + re
 python scripts/eval_rag.py --runs 3 --seed 42   # 端到端 LLM-as-judge 三指标 + Hit Rate（200 条 × 3 runs，可断点续跑）
 ```
 
+## 公开基准对齐（C-MTEB + BEIR，`scripts/eval_mteb.py`）
+
+用项目**同一款 BGE-M3 dense 头**（与 `src/retrieval/dense.py` 完全一致），跑 mteb 标准检索任务，给「检索做没做对」一个外部参照，而非自建评测集的自说自话。
+
+| 任务 | 语种 | NDCG@10 | Recall@100 |
+|---|---|---|---|
+| T2Retrieval | 中文 | **0.811** | 0.931 |
+| MMarcoRetrievalMultilingual | 多语（8 子集） | 0.720–0.818（zh **0.773**） | — |
+| CmedqaRetrieval | 中文医疗 | 0.338 | 0.714 |
+| NFCorpus | 英文（对照） | 0.316 | 0.284 |
+| SciFact | 英文（对照） | 0.644 | 0.904 |
+| DuRetrieval | 中文（百度知道） | **0.840** | 0.967 |
+
+三条诚实口径：
+
+1. **中文主力站得住**：T2Retrieval 0.811、MMarco 中文子集 0.773，与 BGE-M3 官方 C-MTEB 一个量级，证明 dense 头 + L2 归一化 + 内积索引的实现正确。
+2. **英文两行仅作对照**：BGE-M3 是中文模型，NFCorpus / SciFact 分数不参与结论，只证明「检索栈可复用、能对齐英文基准」。
+3. **Cmedqa 偏低有工程原因**：医疗文档长，fp16 + `max_seq_length=512`（8GB 卡 OOM 的取舍）截断尾部关键信息，且 mteb 该 task 用 dev split、比 C-MTEB 原版口径更硬——如实标注，不掩饰也不夸大。
+
+复现：
+
+```bash
+python scripts/eval_mteb.py   # 全部 6 个任务（结果缓存 C:\Users\71894\.cache\mteb，按任务原子缓存、可断点续跑）
+```
+
 ## 本地 LoRA 微调（`src/finetune/` + `scripts/train_lora.py`）
 
 用 DeepSeek 合成 **294 条「带引用 RAG 问答」SFT 数据**（每条 `[i]` 引用经校验真实存在于给定资料，不合格丢弃），对 **Qwen2.5-1.5B-Instruct** 做**纯 LoRA bf16 微调**——不量化、不依赖 bitsandbytes / trl，手写训练循环。
@@ -129,6 +154,14 @@ python scripts/eval_rag.py --runs 3 --seed 42   # 端到端 LLM-as-judge 三指�
 2. **引用能力是 LoRA 微调独有的**：纯基座（bf16 与 GGUF fp16 均如此）几乎不带 `[i]` 引用（覆盖率 0%），LoRA 教会了带引用（0%→100%）。
 3. **LoRA 微调还带来忠实度与相关性提升**：忠实度 82.2%→98.9%（+16.7pp，学会「只依据资料、资料不足不编造」）、相关性 4.03→4.30；引用准确率 76.7% 仍低于 DeepSeek 97.7%，小数据量对「引用标得准不准」提升有限。
 4. **GGUF fp16 部署不损质量**：忠实度 90.4% / 相关性 4.43，均不低于基座 bf16（82.2% / 4.03）——「转换/量化不丢精度」成立；但作为基座它同样不产引用，部署端要带引用需走「LoRA 合并 → 导出 GGUF」。
+
+## 延伸思考：数据飞轮与自噬（面试加分）
+
+「数据飞轮」的价值在于把上线后的失败样本变成下一轮训练信号（失败样本 → 引用校验筛选 → 偏好对 → 增量微调 → 固定评测集回归），但它的核心风险是**自噬**：拿模型自己的输出训模型，会分布收窄、幻觉固化——没有刹车的飞轮会空转甚至反转。本项目对飞轮的态度是「懂机制、不空转」：
+
+1. **引用校验是确定性刹车**：`[i]` 是否落在实际检索到的 chunk 集合、编号是否越界，是纯代码可判定的硬过滤（`scripts/sample_for_manual_review.py` 里 `has_cit && acc==total` 即此逻辑）；而「引用是否真支撑该陈述」的 faithfulness 是 LLM-judge 的软判断——硬过滤做筛、软判断做排序，两者分工。
+2. **固定评测集是回归锚点**：200 条语义级标注（gold 父块 + 参考答案）永不进训练数据，任何增量微调都在它上回归，防「越训越偏」。
+3. **DPO 走 RLAIF 离线版（计划中）**：两个后端各生成一版 + judge 打分构造 chosen/rejected 偏好对；**偏好对的 query 独立生成、绝不取自 200 条评测集**，避免「用评测集训练又用评测集评测」的泄漏式自噬。
 
 ## 本地 GGUF 部署（`scripts/serve_local.bat`，llama.cpp）
 
