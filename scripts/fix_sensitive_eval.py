@@ -26,7 +26,7 @@ from src.parsing import get_parser
 
 CORPUS = Path(__file__).resolve().parent.parent / "data" / "docs" / "wiki_zh_sample.md"
 OUT = Path(__file__).resolve().parent.parent / "data" / "eval_set.json"
-TARGET_IDS = ["q019", "q040", "q163"]
+TARGET_IDS = ["q021", "q176", "q185"]
 
 # DeepSeek 内容审核常见拦截主题的关键词；命中任一即视为「不安全」，跳过不用。
 BLOCKLIST = [
