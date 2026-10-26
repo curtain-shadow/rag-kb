@@ -279,11 +279,11 @@ def main():
                 results.append(row)
                 done[key] = row
                 results_path.parent.mkdir(parents=True, exist_ok=True)
-                results_path.write_text(
-                    json.dumps({"timestamp": time.strftime("%Y-%m-%d %H:%M:%S"), "items": list(done.values())},
-                               ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
+                # 流式写盘 + 紧凑格式：json.dumps(indent=2) 会把全量结果物化成大字符串，
+                # 结果集增长后（带引用的 lora 路）易触发 MemoryError；json.dump 逐段写不积内存。
+                with open(results_path, "w", encoding="utf-8") as fp:
+                    json.dump({"timestamp": time.strftime("%Y-%m-%d %H:%M:%S"), "items": list(done.values())},
+                              fp, ensure_ascii=False)
                 print(f"[run{run_idx + 1}/{args.runs}] [{n}/{len(items)}] {qid} 忠={faith:.0%} 相={rel}/5 "
                       f"引={n_acc}/{n_cit} Hit@1={'Y' if hit[1] else 'N'} Hit@4={'Y' if hit[4] else 'N'}", flush=True)
             except BadRequestError as e:

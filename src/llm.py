@@ -115,9 +115,10 @@ class LocalModelClient(LLMClient):
             temperature=temperature if temperature > 0 else 1.0,
             pad_token_id=self.tokenizer.eos_token_id,
         )
-        # seed 仅在采样（do_sample=True）时生效，固定随机性让结果可复现
+        # seed 仅在采样（do_sample=True）时生效，固定随机性让结果可复现。
+        # transformers 的 generate() 不接受 generator kwarg，用 torch.manual_seed 全局固定 CPU+CUDA 随机性。
         if seed is not None and temperature > 0:
-            gen_kwargs["generator"] = torch.Generator(device=self.device).manual_seed(seed)
+            torch.manual_seed(seed)
         with torch.no_grad():
             out = self.model.generate(**inputs, **gen_kwargs)
         prompt_len = inputs["input_ids"].shape[1]

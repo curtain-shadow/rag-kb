@@ -20,4 +20,4 @@ echo Starting local model server (llama.cpp, CUDA) ...
 echo   model : %MODEL%
 echo   endpoint: http://127.0.0.1:%PORT%/v1
 echo Press Ctrl+C to stop.
-"%SERVER%" -m "%MODEL%" --host 127.0.0.1 --port %PORT% -ngl 99 -c 4096 --alias qwen2.5-1.5b-instruct
+"%SERVER%" -m "%MODEL%" --host 127.0.0.1 --port %PORT% -ngl 99 -c 8192 --alias qwen2.5-1.5b-instruct
