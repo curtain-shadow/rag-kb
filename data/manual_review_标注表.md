@@ -81,9 +81,9 @@
 ```
 
 **打分**：
-- faith: ____   （ok / hallucination）
-- relevance: ____   （1~5 整数）
-- citation: ____   （accurate / inaccurate / none）
+- faith: ok  （ok / hallucination）
+- relevance: 5  （1~5 整数）
+- citation: accurate （accurate / inaccurate / none）
 
 ## 2. q012
 
@@ -222,9 +222,9 @@ X射線天文學在X射線範圍觀測天體。宇宙中的X射線來自於同�
 ```
 
 **打分**：
-- faith: ____   （ok / hallucination）
-- relevance: ____   （1~5 整数）
-- citation: ____   （accurate / inaccurate / none）
+- faith: ok   （ok / hallucination）
+- relevance: 5  （1~5 整数）
+- citation: accurate   （accurate / inaccurate / none）
 
 ## 3. q013
 
@@ -346,9 +346,9 @@ Engineering Fundamental Solid & Fluid Mechanics
 ```
 
 **打分**：
-- faith: ____   （ok / hallucination）
-- relevance: ____   （1~5 整数）
-- citation: ____   （accurate / inaccurate / none）
+- faith: ok   （ok / hallucination）
+- relevance: 5   （1~5 整数）
+- citation: accurate   （accurate / inaccurate / none）
 
 ## 4. q015
 
@@ -435,9 +435,9 @@ Engineering Fundamental Solid & Fluid Mechanics
 ```
 
 **打分**：
-- faith: ____   （ok / hallucination）
-- relevance: ____   （1~5 整数）
-- citation: ____   （accurate / inaccurate / none）
+- faith: ok   （ok / hallucination）
+- relevance: 5   （1~5 整数）
+- citation: accurate   （accurate / inaccurate / none）
 
 ## 5. q016
 
@@ -486,9 +486,9 @@ Engineering Fundamental Solid & Fluid Mechanics
 ```
 
 **打分**：
-- faith: ____   （ok / hallucination）
-- relevance: ____   （1~5 整数）
-- citation: ____   （accurate / inaccurate / none）
+- faith: ok   （ok / hallucination）
+- relevance: 5   （1~5 整数）
+- citation: accurate   （accurate / inaccurate / none）
 
 ## 6. q018
 
