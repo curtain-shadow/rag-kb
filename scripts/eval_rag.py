@@ -29,6 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import src.config  # noqa: F401  # 触发 HF_ENDPOINT / HF_HOME 镜像与缓存环境变量
 from openai import BadRequestError, OpenAI
 
+import torch
+
 from src.config import settings
 from src.parsing import get_parser
 from src.chunking import ParentChildChunker
@@ -242,6 +244,7 @@ def main():
             try:
                 # 端到端生成（子块检索 -> 父块去重 -> 重排 -> LLM 带引用回答）
                 out = pipeline.answer(query, seed=gen_seed)
+                torch.cuda.empty_cache()  # 释放本地生成后的显存碎片，防 8GB 卡 OOM 累积拖慢
                 answer = out["answer"]
                 sources = out["sources"]  # 与 prompt 中 [1]..[N] 一一对应
                 refs = _refs_str(sources)

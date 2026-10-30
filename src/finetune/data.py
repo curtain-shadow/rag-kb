@@ -39,6 +39,25 @@ def build_example(tokenizer, messages: list[dict], max_length: int) -> dict:
     return {"input_ids": input_ids, "labels": labels, "attention_mask": attention_mask}
 
 
+def build_dpo_ids(tokenizer, prompt: list[dict], answer: str, max_length: int) -> tuple[list[int], list[int]]:
+    """DPO 单条：prompt（system+user）→ prompt_ids；answer → answer_ids（末尾加 eos）。
+
+    超长时左截断参考资料头部、保留【问题】与完整回答（同 SFT 口径）。
+    """
+    prompt_ids = tokenizer.apply_chat_template(
+        prompt, tokenize=True, add_generation_prompt=True
+    )["input_ids"]
+    answer_ids = tokenizer.encode(answer, add_special_tokens=False) + [tokenizer.eos_token_id]
+    total = len(prompt_ids) + len(answer_ids)
+    if total > max_length:
+        overflow = total - max_length
+        if overflow >= len(prompt_ids):
+            prompt_ids, answer_ids = [], answer_ids[:max_length]
+        else:
+            prompt_ids = prompt_ids[overflow:]
+    return prompt_ids, answer_ids
+
+
 def collate_batch(tokenizer, batch: list[dict]) -> dict:
     """右 padding 到批内最长，attention_mask 区分真实 token 与 pad。"""
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
@@ -72,3 +91,49 @@ class SFTDataset(Dataset):
 
     def __getitem__(self, idx: int) -> dict:
         return build_example(self.tokenizer, self.examples[idx], self.max_length)
+
+
+class DPODataset(Dataset):
+    """DPO 偏好对数据集。每项 = prompt（system+user）+ chosen 回答 + rejected 回答，
+    外加预计算好的 reference 逐 token log-prob（常量，训练时不重算）。
+
+    数据来源 data/dpo_data.jsonl（每行 {"prompt":[msgs],"chosen":str,"rejected":str}），
+    ref log-prob 缓存 data/dpo_ref_logprob.json（{"ref_chosen":[...],"ref_rejected":[...]} 顺序对齐）。
+    """
+
+    def __init__(self, path: Path, tokenizer, ref_cache: dict, max_length: int = 4608):
+        self.tokenizer = tokenizer
+        self.max_length = max_length
+        self.prompt_ids: list[list[int]] = []
+        self.chosen_ids: list[list[int]] = []
+        self.rejected_ids: list[list[int]] = []
+        self.ref_chosen: list[float] = ref_cache["ref_chosen"]
+        self.ref_rejected: list[float] = ref_cache["ref_rejected"]
+
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                rec = json.loads(line)
+                p_ids, c_ids = build_dpo_ids(self.tokenizer, rec["prompt"], rec["chosen"], self.max_length)
+                _, r_ids = build_dpo_ids(self.tokenizer, rec["prompt"], rec["rejected"], self.max_length)
+                self.prompt_ids.append(p_ids)
+                self.chosen_ids.append(c_ids)
+                self.rejected_ids.append(r_ids)
+
+        assert len(self.prompt_ids) == len(self.ref_chosen) == len(self.ref_rejected), (
+            "偏好对数量与 ref log-prob 缓存不一致"
+        )
+
+    def __len__(self) -> int:
+        return len(self.prompt_ids)
+
+    def __getitem__(self, idx: int) -> dict:
+        return {
+            "prompt_ids": torch.tensor(self.prompt_ids[idx], dtype=torch.long),
+            "chosen_ids": torch.tensor(self.chosen_ids[idx], dtype=torch.long),
+            "rejected_ids": torch.tensor(self.rejected_ids[idx], dtype=torch.long),
+            "ref_chosen_lp": self.ref_chosen[idx],
+            "ref_rejected_lp": self.ref_rejected[idx],
+        }

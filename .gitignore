@@ -5,7 +5,11 @@ __pycache__/
 data/docs/
 data/index/
 data/lora_qwen_rag/
+data/lora_qwen_rag_dpo/
 data/sft_data.jsonl
+data/dpo_data.jsonl
+data/dpo_ref_logprob.json
+data/dpo_gen_progress.json
 data/eval_results*.json
 data/eval_report*.txt
 data/eval_compare*.txt
@@ -14,3 +18,6 @@ data/_smoke*
 data/eval_skipped.json
 data/mteb_results/*
 !data/mteb_results/summary.json
+
+# 求职/面试用的项目方案（供外部 AI 解析，非项目代码，不入库）
+PROJECT_BRIEF_FOR_AI.md
