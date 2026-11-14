@@ -1,0 +1,306 @@
+{
+  "corpus": "D:\\profession\\rag_kb\\data\\docs\\news_ood_sample.md",
+  "description": "域外泛化评测集（THUCNews 新闻语料，跨类别抽样 455 篇，50 条）：主题分布与文体均不同于维基百科，用于回答「离开维基还行不行」。",
+  "items": [
+    {
+      "id": "q001",
+      "query": "沃尔职业生涯第一次因伤缺阵是在哪场比赛？",
+      "reference_answer": "在2010年对垒多伦多猛龙的比赛中，沃尔因伤未能进入大名单，这是他职业生涯第一次因伤缺阵。",
+      "gold_parent_index": 0
+    },
+    {
+      "id": "q002",
+      "query": "格里芬为什么可能难以入选2012美国国家篮球队？",
+      "reference_answer": "因为这份名单最后只能有12人上榜，竞争非常激烈，而格里芬在去年饱受膝伤困扰，缺席了一整个赛季的比赛，这非常可能阻碍他篮球事业的发展。",
+      "gold_parent_index": 9
+    },
+    {
+      "id": "q003",
+      "query": "汤姆-海因索恩在凯尔特人效力期间取得过哪些个人荣誉？",
+      "reference_answer": "海因索恩为绿衫军奋战了9个赛季，拿下8座冠军，6次入选全明星，4次入选年度最佳阵容，还拿下过1957年的最佳新秀，并于1986年入选名人堂。",
+      "gold_parent_index": 18
+    },
+    {
+      "id": "q004",
+      "query": "巴西国奥队抵达新加坡时有多少名球迷到樟宜机场迎接？",
+      "reference_answer": "至少500名球迷。",
+      "gold_parent_index": 27
+    },
+    {
+      "id": "q005",
+      "query": "新华社记者陈鹏的文章认为国足应该让谁尽快接过教鞭？",
+      "reference_answer": "洋帅",
+      "gold_parent_index": 35
+    },
+    {
+      "id": "q006",
+      "query": "2009-2010赛季全国男排联赛A组半程冠军是哪支球队？",
+      "reference_answer": "八一男排",
+      "gold_parent_index": 44
+    },
+    {
+      "id": "q007",
+      "query": "丁宁与李晓霞的比赛中，决胜局的最终比分是多少？",
+      "reference_answer": "13比11，丁宁取胜第七局。",
+      "gold_parent_index": 53
+    },
+    {
+      "id": "q008",
+      "query": "广州亚运会高尔夫球女子组首轮团体赛中国队的总成绩和排名是什么？",
+      "reference_answer": "中国女队以142杆(-2)的总成绩排在团体赛首轮的领先。",
+      "gold_parent_index": 62
+    },
+    {
+      "id": "q009",
+      "query": "2010年F1中国站雨中，迈凯轮车队如何利用失速尾翼取得优势？",
+      "reference_answer": "迈凯轮将失速尾翼优势转化为下压力来使用，将尾翼调得比对手更陡，从而在雨中拥有更大抓地力，并能更快让轮胎进入工作温度，同时利用F-DUCT抹掉风阻增加劣势，使极速相较对手约有8公里优势。",
+      "gold_parent_index": 71
+    },
+    {
+      "id": "q010",
+      "query": "英足总法庭宣判西汉姆租借特维斯的转会协议因何无效？",
+      "reference_answer": "因“第三方所有权”转会协议无效。",
+      "gold_parent_index": 80
+    },
+    {
+      "id": "q011",
+      "query": "巴塞罗那在欧洲冠军杯1/8决赛中的潜在对手有哪些？",
+      "reference_answer": "国际米兰、切尔西、阿森纳、里昂",
+      "gold_parent_index": 89
+    },
+    {
+      "id": "q012",
+      "query": "里贝里在法国队对阵立陶宛的比赛中是如何进球的？",
+      "reference_answer": "迪亚拉抢断之后，古尔库夫禁区前得球摆脱对手后横传，里贝里在相应位置上充分拉展身体，左脚蓄满力量踢出一记“重炮”攻击，球以极快速度在门将手掌盖过来之前飞入大门。",
+      "gold_parent_index": 97
+    },
+    {
+      "id": "q013",
+      "query": "AC米兰为引进特雷泽盖提出的交换球员方案中，尤文图斯希望得到哪位前锋？",
+      "reference_answer": "尤文图斯希望得到同为前锋的博列洛。",
+      "gold_parent_index": 106
+    },
+    {
+      "id": "q014",
+      "query": "0910赛季苏超联赛第14轮凯尔特人主场对阿伯丁的比分是多少？",
+      "reference_answer": "凯尔特人主场3-0大胜阿伯丁。",
+      "gold_parent_index": 115
+    },
+    {
+      "id": "q015",
+      "query": "在皇马3比2逆转塞维利亚后，博彩公司对巴萨和皇马的夺冠赔率分别变成了多少？",
+      "reference_answer": "巴萨的赔率上升到2.02，皇马的赔率为1.98。",
+      "gold_parent_index": 124
+    },
+    {
+      "id": "q016",
+      "query": "资深球迷真正担心尤文图斯的什么问题？",
+      "reference_answer": "资深球迷真正担心的是这支尤文的进球能力。",
+      "gold_parent_index": 133
+    },
+    {
+      "id": "q017",
+      "query": "梅西的哥哥罗德里格披露，什么事会让梅西感到紧张？",
+      "reference_answer": "如果约会迟到，他会惴惴不安。",
+      "gold_parent_index": 142
+    },
+    {
+      "id": "q018",
+      "query": "本泽马在里昂效力了几个赛季、打了多少场比赛？",
+      "reference_answer": "本泽马在里昂打了5个赛季150场比赛。",
+      "gold_parent_index": 151
+    },
+    {
+      "id": "q019",
+      "query": "贝拉马尔与圣塔克拉拉的这场热身赛中，为贝拉马尔打入制胜进球的是谁？",
+      "reference_answer": "雅图尔",
+      "gold_parent_index": 159
+    },
+    {
+      "id": "q020",
+      "query": "弗爵爷在这场比赛胜利后应该着手解决的问题是什么？",
+      "reference_answer": "木扎",
+      "gold_parent_index": 168
+    },
+    {
+      "id": "q021",
+      "query": "2009年英国公开赛欧洲选拔赛在桑尼戴尔产生了多少个晋级名额？",
+      "reference_answer": "10个晋级名额。",
+      "gold_parent_index": 177
+    },
+    {
+      "id": "q022",
+      "query": "亚当-哈德文的弟弟凯尔动了多少次大手术？",
+      "reference_answer": "5次",
+      "gold_parent_index": 186
+    },
+    {
+      "id": "q023",
+      "query": "鲁能希望中国足协在亚洲杯小组赛后提前放哪些国脚归队？",
+      "reference_answer": "鲁能希望国家队在结束了亚洲杯小组赛后能够立刻放韩鹏和吕征归队，同时国奥队也让高迪和郑铮两人回到俱乐部训练。",
+      "gold_parent_index": 195
+    },
+    {
+      "id": "q024",
+      "query": "鲁能3-2逆转深圳队的比赛中，鲁能的第三个进球是谁打进的？",
+      "reference_answer": "郑铮",
+      "gold_parent_index": 204
+    },
+    {
+      "id": "q025",
+      "query": "姚明在2008年生日之后的那天（9月13日）计划做什么？",
+      "reference_answer": "姚明在9月13日将飞往四川，看望并且捐赠灾民。",
+      "gold_parent_index": 213
+    },
+    {
+      "id": "q026",
+      "query": "篮网主场迎战开拓者的比赛前几个小时，发生了什么突发事件导致新泽西全城恐慌？",
+      "reference_answer": "一架美国客机在空中撞上大雁，导致引擎损毁，飞行员不得不采取迫降，飞机坠落在篮网主场IZOD中心附近3公里的地方。",
+      "gold_parent_index": 221
+    },
+    {
+      "id": "q027",
+      "query": "姚明因为什么伤病缺席季后赛剩下的所有比赛？",
+      "reference_answer": "左脚骨裂",
+      "gold_parent_index": 230
+    },
+    {
+      "id": "q028",
+      "query": "阿泰说那件事情有没有改变他？",
+      "reference_answer": "没有改变他，阿泰说“我还是原来的我，那件事情并没有改变我”。",
+      "gold_parent_index": 239
+    },
+    {
+      "id": "q029",
+      "query": "姚明在声明中表示自己从未授权给除哪家公司之外的其他运动服装、鞋类企业使用其肖像？",
+      "reference_answer": "Reebok公司（锐步）",
+      "gold_parent_index": 248
+    },
+    {
+      "id": "q030",
+      "query": "火箭与步行者上半场比赛结束时，火箭的比分是多少？",
+      "reference_answer": "火箭57比54领先结束了上半场的比赛。",
+      "gold_parent_index": 257
+    },
+    {
+      "id": "q031",
+      "query": "在奥斯卡红毯上，哪位女星被描述为最优雅低调却最能让人眼前一亮？",
+      "reference_answer": "米歇尔-威廉姆斯",
+      "gold_parent_index": 266
+    },
+    {
+      "id": "q032",
+      "query": "程莉莎在《哈姆雷特》中饰演哪个角色？",
+      "reference_answer": "程莉莎在《哈姆雷特》中饰演女主角奥菲利娅，并一人独挑“奥菲利娅”的AB角。",
+      "gold_parent_index": 275
+    },
+    {
+      "id": "q033",
+      "query": "第一届中国演艺明星品牌资产榜单中排名前四的明星分别是谁？",
+      "reference_answer": "成龙、刘德华、周杰伦、小沈阳。",
+      "gold_parent_index": 283
+    },
+    {
+      "id": "q034",
+      "query": "李玉刚为什么要在唱片业不景气的情况下还要做专辑？",
+      "reference_answer": "李玉刚回答很自信：“我的专辑受众比较多，已经有人要出很高的价钱来买了。”",
+      "gold_parent_index": 292
+    },
+    {
+      "id": "q035",
+      "query": "张国立、邓婕夫妇参观西王集团时，把哪些影视作品的DVD送给了西王老年公寓的老人？",
+      "reference_answer": "《亲兄热弟》、《铁齿铜牙纪晓岚》、《金婚》、《中国往事》等DVD。",
+      "gold_parent_index": 301
+    },
+    {
+      "id": "q036",
+      "query": "2010年央视春晚语言类节目首轮审查在什么时候进行？",
+      "reference_answer": "11月底",
+      "gold_parent_index": 310
+    },
+    {
+      "id": "q037",
+      "query": "在《一起又看流星雨》中，俞灏明饰演的端木磊造型发生了什么变化？",
+      "reference_answer": "端木磊摘掉了在《流星1》中被网友批评的“大妈头”，换成了一头清爽的短发，比之前正常的发型还要短一些。",
+      "gold_parent_index": 319
+    },
+    {
+      "id": "q038",
+      "query": "张靓颖在成都拍摄城市形象宣传片时，一个简单的喝咖啡镜头拍了多久？",
+      "reference_answer": "拍了整整一上午。",
+      "gold_parent_index": 328
+    },
+    {
+      "id": "q039",
+      "query": "石玫瑰乐队重组后计划在何时何地举行演唱会？",
+      "reference_answer": "石玫瑰乐队计划于明年6月29、30日在故乡的希顿公园举行两场演唱会。",
+      "gold_parent_index": 337
+    },
+    {
+      "id": "q040",
+      "query": "湖南泓达科技有限公司的发展前景如何？",
+      "reference_answer": "随着OEM这种国际主流模式作用的逐渐体现，湖南泓达科技有限公司的实力会越来越强，发展的速度会越来越快，会不断迎来一个又一个的美好明天。",
+      "gold_parent_index": 345
+    },
+    {
+      "id": "q041",
+      "query": "目前市场上瓷砖设计偏好哪些色调？",
+      "reference_answer": "目前市场上的瓷砖设计似乎偏好柔和的色调，像米黄色、咖啡色、浅红色、胡桃木色都是运用较多的色彩。",
+      "gold_parent_index": 354
+    },
+    {
+      "id": "q042",
+      "query": "名杉整木家装在2011广州建博会的参展时间和地点是什么？",
+      "reference_answer": "参展时间是2011年7月8日—11日，参展地点是广州进出口商品交易会展馆。",
+      "gold_parent_index": 363
+    },
+    {
+      "id": "q043",
+      "query": "本期奖号的奇偶比是多少？",
+      "reference_answer": "4：2",
+      "gold_parent_index": 372
+    },
+    {
+      "id": "q044",
+      "query": "资料中五分区下期预计开出多少枚奖号？",
+      "reference_answer": "五分区下期主防2-3枚奖号。",
+      "gold_parent_index": 381
+    },
+    {
+      "id": "q045",
+      "query": "上半年深圳商铺成交量和成交均价分别是多少？",
+      "reference_answer": "上半年深圳商铺成交仅7.43万平方米，同比下降37.77%；成交均价为19309元／平方米，同比增长72.54%。",
+      "gold_parent_index": 390
+    },
+    {
+      "id": "q046",
+      "query": "截至2010年7月15日，通州商品住宅期房存量是多少套？",
+      "reference_answer": "12085套",
+      "gold_parent_index": 399
+    },
+    {
+      "id": "q047",
+      "query": "远洋一方自建的配套商业面积是多少平方米？",
+      "reference_answer": "10692平米",
+      "gold_parent_index": 407
+    },
+    {
+      "id": "q048",
+      "query": "赴美留学签证申请人必须在到美国学校报到日期之前的多少天之内申请签证？",
+      "reference_answer": "申请人必须在到美国学校报到日期之前的120天之内申请签证，否则使馆将不会受理。",
+      "gold_parent_index": 416
+    },
+    {
+      "id": "q049",
+      "query": "专家王建农建议，如果小张考英语专业研究生，应该怎么做？",
+      "reference_answer": "如果小张考英语专业研究生，暂时不要再修双学位，应集中精力考研。",
+      "gold_parent_index": 425
+    },
+    {
+      "id": "q050",
+      "query": "2010年山东美术统考的造型基础科目在什么时间考试？",
+      "reference_answer": "上午8点半到11点半。",
+      "gold_parent_index": 434
+    }
+  ]
+}
