@@ -36,6 +36,7 @@ from src.parsing import get_parser
 from src.chunking import ParentChildChunker
 from src.rag import DEFAULT_GATE_THRESHOLD, RAGPipeline
 from scripts.refusal_rules import is_refusal
+from scripts.citation_rules import rule_check_citations, strip_citations
 
 CORPUS_DEFAULT = Path(__file__).resolve().parent.parent / "data" / "docs" / "wiki_zh_sample.md"
 EVAL_SET = Path(__file__).resolve().parent.parent / "data" / "eval_set.json"
@@ -190,6 +191,8 @@ def main():
                     help="检索侧拒答门控：top-1 重排分低于该值时直接拒答（评测默认 0=关闭，"
                          "保持与历史结果可比；生产 RAGPipeline 默认 "
                          f"{DEFAULT_GATE_THRESHOLD}）")
+    ap.add_argument("--cit-rule-check", action="store_true",
+                    help="跑确定性引用规则（E2/P17）并单列规则覆盖率；仅诊断、不覆盖裁判判分")
     ap.add_argument(
         "--eval-set",
         type=str,
@@ -243,6 +246,7 @@ def main():
         "seed": args.seed,
         "runs": args.runs,
         "gate_threshold": args.gate_threshold,
+        "cit_rule_check": args.cit_rule_check,
     }
     done, cached_cfg = ({}, None) if args.fresh else _load_done(results_path)
     if done:
@@ -296,9 +300,10 @@ def main():
                     faith, stmts = None, []
                 else:
                     faith, stmts = _score_faithfulness(client, query, answer, refs, seed=args.seed)
-                rel, rel_reason = _score_relevance(client, query, answer, reference, seed=args.seed)
+                rel, rel_reason = _score_relevance(client, query, strip_citations(answer), reference, seed=args.seed)
                 cites, n_acc, n_cit = _score_citation(client, query, answer, refs, seed=args.seed)
                 has_cit = bool(_CIT_RE.search(answer))
+                rule_cit = rule_check_citations(answer, sources) if args.cit_rule_check else None
 
                 row = {
                     "id": qid,
@@ -318,6 +323,7 @@ def main():
                     "citation_total": n_cit,
                     "has_citation": has_cit,
                     "citations": cites,
+                    "rule_citations": rule_cit,
                     "refused": refused,
                     "gated": bool(out["trace"].get("gated")),
                     "hit": hit,
@@ -383,9 +389,24 @@ def main():
     n_faith = per_run[0]["n_faith"]
     lines.append(f"忠实度 Faithfulness        {faith_str}   （有依据陈述 / 总陈述；n={n_faith}"
                  f"{'，已排除 ' + str(len(results) - n_faith) + ' 条拒答' if len(results) > n_faith else ''}）")
-    lines.append(f"答案相关性 Answer Relevance {rel_str}/5")
+    lines.append(f"答案相关性 Answer Relevance {rel_str}/5   （相关性按剥离 [i] 后的答案评，E2）")
     lines.append(f"引用准确率 Citation Prec.  {cit_prec_str}   （准确引用 / 总引用 = {n_cit_acc}/{n_cit_total}）")
     lines.append(f"引用覆盖率 Citation Cov.   {cit_cov_str}   （含引用的答案 / 总答案）")
+    if args.cit_rule_check:
+        n_rule = {"out_of_bounds": 0, "match": 0, "gray": 0}
+        n_disagree = 0
+        for r in results:
+            for idx, v in (r.get("rule_citations") or {}).items():
+                n_rule[v] = n_rule.get(v, 0) + 1
+                if v == "match":
+                    llm = next((c for c in r.get("citations", []) if str(c.get("index")) == str(idx)), None)
+                    if llm is not None and not llm.get("accurate"):
+                        n_disagree += 1
+        tot = sum(n_rule.values())
+        cov = (n_rule["out_of_bounds"] + n_rule["match"]) / tot if tot else 0.0
+        lines.append(f"确定性引用规则（E2）   越界 {n_rule['out_of_bounds']} / 实体命中 {n_rule['match']} / 灰区 {n_rule['gray']}"
+                     f"  （规则覆盖率 {cov:.1%}）")
+        lines.append(f"规则-裁判不一致         {n_disagree} 条（实体命中但裁判判错；实测均为张冠李戴，以裁判为准，规则不覆盖判分）")
     # 域内题 gold 都在 top-4，答「资料不足」就是误拒；不单列会被算成低相关性/低忠实度，看不出真因（P38）
     n_refuse = sum(1 for r in results if is_refusal(r.get("answer", "")))
     if n_refuse:
