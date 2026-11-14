@@ -18,6 +18,7 @@ r"""DPO 微调 Qwen2.5-1.5B-Instruct（在 SFT LoRA 基础上做偏好对齐，R
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -38,6 +39,11 @@ REF_CACHE = Path(__file__).resolve().parent.parent / "data" / "dpo_ref_logprob.j
 OUT_DIR = Path(__file__).resolve().parent.parent / "data" / "lora_qwen_rag_dpo"
 
 
+def _fingerprint(path: Path) -> str:
+    """数据文件的 sha256 前 12 位——ref log-prob 缓存必须与「这份数据」绑定（P30）。"""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
 def _load_base_and_adapter(adapter_path: Path):
     model = AutoModelForCausalLM.from_pretrained(
         BASE_MODEL, torch_dtype=torch.bfloat16, device_map={"": "cuda"}
@@ -54,10 +60,11 @@ def _load_tokenizer():
     return tok
 
 
-def precompute_ref_logprob(tokenizer, ref_model, max_length: int, device: str) -> dict:
+def precompute_ref_logprob(tokenizer, ref_model, max_length: int, device: str,
+                           data_path: Path = DPO_DATA) -> dict:
     """冻结 SFT 模型逐条算 chosen/rejected 的 reference log-prob，返回缓存 dict。"""
     ref_chosen, ref_rejected = [], []
-    with open(DPO_DATA, encoding="utf-8") as f:
+    with open(data_path, encoding="utf-8") as f:
         lines = [l.strip() for l in f if l.strip()]
     t0 = __import__("time").perf_counter()
     for i, line in enumerate(lines):
@@ -84,30 +91,44 @@ def main():
     ap.add_argument("--max-length", type=int, default=4608)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--precompute-only", action="store_true", help="只预计算 ref log-prob 缓存，不训练")
+    ap.add_argument("--data", type=str, default=str(DPO_DATA), help="偏好对 jsonl 路径")
+    ap.add_argument("--out", type=str, default=str(OUT_DIR), help="adapter 输出目录")
+    ap.add_argument("--ref-cache", type=str, default="",
+                    help="ref log-prob 缓存路径（空=按数据文件 sha256 命名，P30 根治）")
     args = ap.parse_args()
 
     if not torch.cuda.is_available():
         raise SystemExit("未检测到 CUDA，本脚本需要 NVIDIA GPU")
-    if not DPO_DATA.exists():
-        raise SystemExit(f"偏好对数据不存在：{DPO_DATA}（先跑 scripts/gen_dpo_data.py）")
+    data_path = Path(args.data)
+    out_dir = Path(args.out)
+    if not data_path.exists():
+        raise SystemExit(f"偏好对数据不存在：{data_path}（先跑 scripts/gen_dpo_data.py）")
+    # 缓存名与数据内容绑定：换数据 = 换缓存，杜绝「存在即复用」（P30）
+    ref_cache_path = Path(args.ref_cache) if args.ref_cache else \
+        data_path.parent / f"dpo_ref_logprob_{_fingerprint(data_path)}.json"
+    n_lines = sum(1 for l in data_path.read_text(encoding="utf-8").splitlines() if l.strip())
 
     tokenizer = _load_tokenizer()
 
     # 阶段 1：预计算 reference log-prob（冻结 SFT 模型）
     ref_cache = None
-    if REF_CACHE.exists():
-        ref_cache = json.loads(REF_CACHE.read_text(encoding="utf-8"))
-        print(f"复用 ref log-prob 缓存 {REF_CACHE}（{len(ref_cache['ref_chosen'])} 对）", flush=True)
-    else:
-        print("预计算 reference log-prob（冻结 SFT 模型）…", flush=True)
+    if ref_cache_path.exists():
+        ref_cache = json.loads(ref_cache_path.read_text(encoding="utf-8"))
+        if len(ref_cache.get("ref_chosen", [])) != n_lines:
+            print(f"缓存条数 {len(ref_cache['ref_chosen'])} ≠ 数据 {n_lines}，重算", flush=True)
+            ref_cache = None
+    if ref_cache is None:
+        print(f"预计算 reference log-prob（冻结 SFT 模型）… {n_lines} 对", flush=True)
         ref_model = _load_base_and_adapter(SFT_ADAPTER)
         ref_model.eval()
         with torch.no_grad():
-            ref_cache = precompute_ref_logprob(tokenizer, ref_model, args.max_length, "cuda")
-        REF_CACHE.write_text(json.dumps(ref_cache, ensure_ascii=False), encoding="utf-8")
-        print(f"ref log-prob 已缓存 → {REF_CACHE}", flush=True)
+            ref_cache = precompute_ref_logprob(tokenizer, ref_model, args.max_length, "cuda", data_path)
+        ref_cache_path.write_text(json.dumps(ref_cache, ensure_ascii=False), encoding="utf-8")
+        print(f"ref log-prob 已缓存 → {ref_cache_path}", flush=True)
         del ref_model
         torch.cuda.empty_cache()
+    else:
+        print(f"复用 ref log-prob 缓存 {ref_cache_path}（{len(ref_cache['ref_chosen'])} 对）", flush=True)
 
     if args.precompute_only:
         print("--precompute-only：跳过训练", flush=True)
@@ -126,12 +147,12 @@ def main():
     model.gradient_checkpointing_enable()
     model.config.use_cache = False
 
-    dataset = DPODataset(DPO_DATA, tokenizer, ref_cache, max_length=args.max_length)
+    dataset = DPODataset(data_path, tokenizer, ref_cache, max_length=args.max_length)
     print(f"偏好对 {len(dataset)} 条", flush=True)
 
     train_dpo(
         model, tokenizer, dataset,
-        output_dir=OUT_DIR,
+        output_dir=out_dir,
         epochs=args.epochs,
         grad_accum=args.grad_accum,
         lr=args.lr,

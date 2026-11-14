@@ -13,6 +13,23 @@ os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 os.environ.setdefault("HF_HOME", str(ROOT.parent / "huggingface_cache"))
 os.environ.setdefault("HF_HUB_CACHE", str(ROOT.parent / "huggingface_cache" / "hub"))
 
+# 临时目录自检（ISSUES P32）：torch inductor 编译缓存、jieba 词典缓存、matplotlib 字体缓存
+# 都写在 TEMP 下，而 Windows 默认 TEMP 在 C 盘。缓存路径在进程启动时即定死，事后无法迁移，
+# 所以在这里喊出来——不然只会表现为"C 盘莫名其妙变满"。
+# 想要真正拦住（而不只是警告），启动时设置 RAG_STRICT_TEMP=1。
+_TEMP_DIR = os.environ.get("TEMP") or os.environ.get("TMP") or ""
+if _TEMP_DIR.upper().startswith("C:"):
+    _msg = (
+        f"[临时目录告警] TEMP 仍指向 C 盘：{_TEMP_DIR}\n"
+        f"  本次运行产生的缓存会占用 C 盘空间。请改用 scripts\\run_d.bat 启动，"
+        f"或确认用户级 TEMP 已改为 D:\\profession\\temp（改完需重启终端/VSCode 才生效）。"
+    )
+    if os.environ.get("RAG_STRICT_TEMP") == "1":
+        raise RuntimeError(_msg)
+    import warnings as _warnings
+
+    _warnings.warn(_msg, stacklevel=1)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(

@@ -28,7 +28,7 @@ CORPUS = Path(__file__).resolve().parent.parent / "data" / "docs" / "wiki_zh_sam
 OUT = Path(__file__).resolve().parent.parent / "data" / "eval_set.json"
 
 SYSTEM = (
-    "你是 RAG 评测集构造专家。给定一段维基百科【资料】，构造一条问答对，用于测试检索系统能否检索到这段资料、"
+    "你是 RAG 评测集构造专家。给定一段【资料】，构造一条问答对，用于测试检索系统能否检索到这段资料、"
     "以及模型能否只依据资料回答。要求：\n"
     "1. query 是自然的中文提问，答案必须能直接从【资料】中找到；\n"
     "2. query 具体、指向明确，偏好事实型问题（“…是什么 / …包含哪些 / …的特点 / …何时”），避免“请介绍…”这种过泛提问；\n"
@@ -50,10 +50,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=200, help="生成条数（默认 200）")
     ap.add_argument("--out", type=str, default="", help="输出路径（空=默认 data/eval_set.json）")
+    ap.add_argument("--corpus", type=str, default="", help="语料路径（空=默认维基语料；域外评测传 news_ood_sample.md）")
+    ap.add_argument("--desc", type=str, default="", help="写进 json 的评测集说明")
     args = ap.parse_args()
     out = Path(args.out) if args.out else OUT
+    corpus = Path(args.corpus) if args.corpus else CORPUS
 
-    doc = get_parser(CORPUS).parse(CORPUS)
+    doc = get_parser(corpus).parse(corpus)
     _, parents = ParentChildChunker(child_size=512, parent_size=1536).chunk(doc)
     n = len(parents)
     print(f"父块总数 {n}，采样 {args.limit} 个", flush=True)
@@ -92,8 +95,9 @@ def main():
             print(f"[{k}] 生成失败 gold={pi}", flush=True)
 
     payload = {
-        "corpus": str(CORPUS),
-        "description": f"端到端评测集（中文维基语料，{len(items)} 条）：每条含 query / 参考答案 / gold 父块 index。"
+        "corpus": str(corpus),
+        "description": args.desc
+        or f"端到端评测集（{corpus.name}，{len(items)} 条）：每条含 query / 参考答案 / gold 父块 index。"
         "用于 LLM-as-judge 三指标（忠实度/相关性/引用准确率）+ 检索 Hit Rate。",
         "items": items,
     }

@@ -4,16 +4,26 @@ __pycache__/
 .env
 data/docs/
 data/index/
-data/lora_qwen_rag/
-data/lora_qwen_rag_dpo/
-data/sft_data.jsonl
-data/dpo_data.jsonl
-data/dpo_ref_logprob.json
-data/dpo_gen_progress.json
+# LoRA adapter 权重（每个 ~74MB，用 scripts/train_lora.py 复现）
+data/lora_qwen_rag*/
+
+# 训练数据与中间产物
+data/sft_data*.jsonl
+data/dpo_*
+
+# 拒答评测产物（池子由 DeepSeek 质检生成，不可纯离线复现）
+data/refusal_*
+data/gate_feasibility.*
+
+# 评测结果/报告/对比（体积大且可复跑）
 data/eval_results*.json
 data/eval_report*.txt
 data/eval_compare*.txt
+data/eval_significance*.txt
+data/failure_analysis_*
+
 *.log
+*.err
 data/_smoke*
 data/eval_skipped.json
 data/mteb_results/*

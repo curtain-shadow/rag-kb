@@ -20,6 +20,14 @@ SYSTEM_PROMPT = (
     "引用某条资料时在句末标注编号，如 [1]、[2]。若资料不足以回答，请明确说明资料不足，不要编造。"
 )
 
+REFUSAL_TEXT = "资料不足，无法回答。"
+
+# 生产默认门控阈值：top-1 重排分低于此值即不生成、直接拒答。
+# 依据 data/gate_feasibility.* 标定（AUC 0.947），200 条域内回归实测误拦 5/200=2.5%，
+# 其中真正损失「本来答对的题」3/200=1.5%；同池 35 题不可答组拒答 60.0%。
+# 阈值与 reranker 绑定：换 reranker / 改 top_k·rerank_k / 换语料都要重新标定。
+DEFAULT_GATE_THRESHOLD = 0.708
+
 
 def _dedupe_parents(children):
     """命中的多个子块可能属于同一父块，按父块去重并保序。"""
@@ -39,12 +47,17 @@ def _build_prompt(query: str, parents) -> str:
 
 
 class RAGPipeline:
-    def __init__(self, children, top_k: int = 12, rerank_k: int = 4):
+    def __init__(self, children, top_k: int = 12, rerank_k: int = 4,
+                 gate_threshold: float | None = DEFAULT_GATE_THRESHOLD):
         self.retriever = HybridRetriever(children)
         self.reranker = CrossEncoderReranker()
         self.llm = get_llm_client()
         self.top_k = top_k
         self.rerank_k = rerank_k
+        # 检索侧拒答门控：top-1 重排分低于阈值时不生成、直接拒答。
+        # 默认开启（DEFAULT_GATE_THRESHOLD）；显式传 None 或 0 可关闭。
+        # 评测脚本默认传 None —— 评测要显式 --gate-threshold 才开门控，保持与历史结果可比。
+        self.gate_threshold = gate_threshold or None
 
     def _retrieve(self, query: str) -> tuple[list, dict]:
         """召回 + 重排，返回 (final_parents, trace)。"""
@@ -58,20 +71,27 @@ class RAGPipeline:
         final_parents = [p for p, _ in ranked]
         t2 = time.perf_counter()
 
+        top1 = float(ranked[0][1]) if ranked else float("-inf")
+        gated = self.gate_threshold is not None and top1 < self.gate_threshold
         trace = {
             "query": query,
             "retrieval": [{"id": c.chunk_id, "rrf": round(s, 4)} for c, s in candidates],
             "rerank": [{"id": c.parent_chunk_id, "score": round(s, 4)} for c, s in ranked],
+            "top1": round(top1, 4),
+            "gated": gated,
             "timing_ms": {
                 "retrieval": round((t1 - t0) * 1000, 1),
                 "rerank": round((t2 - t1) * 1000, 1),
             },
         }
-        return final_parents, trace
+        return ([] if gated else final_parents), trace
 
     def answer(self, query: str, seed: int | None = None) -> dict:
         """非流式：返回完整结果 + trace。seed 下传给 LLM 使采样可复现。"""
         final_parents, trace = self._retrieve(query)
+        if trace.get("gated"):
+            trace["timing_ms"]["llm"] = 0.0
+            return {"answer": REFUSAL_TEXT, "sources": [], "trace": trace}
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": _build_prompt(query, final_parents)},
@@ -84,6 +104,14 @@ class RAGPipeline:
     def answer_stream(self, query: str, seed: int | None = None):
         """流式：先 yield sources/trace，再逐 token yield delta，最后 done（供 SSE）。"""
         final_parents, trace = self._retrieve(query)
+        if trace.get("gated"):
+            def refuse():
+                trace["timing_ms"]["llm"] = 0.0
+                yield {"type": "sources", "data": {"sources": [], "trace": trace}}
+                yield {"type": "delta", "data": REFUSAL_TEXT}
+                yield {"type": "done", "data": {"trace": trace}}
+
+            return refuse()
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": _build_prompt(query, final_parents)},

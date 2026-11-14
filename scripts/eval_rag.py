@@ -34,7 +34,8 @@ import torch
 from src.config import settings
 from src.parsing import get_parser
 from src.chunking import ParentChildChunker
-from src.rag import RAGPipeline
+from src.rag import DEFAULT_GATE_THRESHOLD, RAGPipeline
+from scripts.refusal_rules import is_refusal
 
 CORPUS_DEFAULT = Path(__file__).resolve().parent.parent / "data" / "docs" / "wiki_zh_sample.md"
 EVAL_SET = Path(__file__).resolve().parent.parent / "data" / "eval_set.json"
@@ -141,9 +142,10 @@ def _score_citation(client, query: str, answer: str, refs: str, seed: int | None
     return cites, n_acc, n_total
 
 
-def _load_done(results_path: Path) -> dict[str, dict]:
+def _load_done(results_path: Path) -> tuple[dict[str, dict], dict | None]:
+    """读断点缓存，同时返回文件里的 config 元数据（P31：防止跨 adapter 误复用）。"""
     if not results_path.exists():
-        return {}
+        return {}, None
     try:
         data = json.loads(results_path.read_text(encoding="utf-8"))
         out = {}
@@ -152,9 +154,9 @@ def _load_done(results_path: Path) -> dict[str, dict]:
             if isinstance(it.get("hit"), dict):
                 it["hit"] = {int(k): v for k, v in it["hit"].items()}
             out[f"{it['id']}:{it.get('run', 0)}"] = it
-        return out
+        return out, data.get("config")
     except Exception:
-        return {}
+        return {}, None
 
 
 def _load_skipped() -> set[str]:
@@ -184,6 +186,17 @@ def main():
     ap.add_argument("--report", type=str, default="", help="报告 txt 输出路径（空=默认）")
     ap.add_argument("--seed", type=int, default=42, help="随机种子（生成采样可复现；judge 固定用此 seed）")
     ap.add_argument("--runs", type=int, default=1, help="多次运行次数，报均值±方差（默认 1）")
+    ap.add_argument("--gate-threshold", type=float, default=0.0,
+                    help="检索侧拒答门控：top-1 重排分低于该值时直接拒答（评测默认 0=关闭，"
+                         "保持与历史结果可比；生产 RAGPipeline 默认 "
+                         f"{DEFAULT_GATE_THRESHOLD}）")
+    ap.add_argument(
+        "--eval-set",
+        type=str,
+        default="",
+        help="评测集 json 路径（空=默认 data/eval_set.json；域外泛化评测传 data/eval_ood_set.json，"
+        "其 corpus 字段指向新闻语料）",
+    )
     args = ap.parse_args()
 
     # 生成后端切换（在构建 pipeline 前生效；judge 始终用 DeepSeek，保证评测口径一致）
@@ -200,7 +213,9 @@ def main():
     results_path = Path(args.out) if args.out else RESULTS
     report_path = Path(args.report) if args.report else REPORT
 
-    eval_data = json.loads(EVAL_SET.read_text(encoding="utf-8"))
+    eval_set_path = Path(args.eval_set) if args.eval_set else EVAL_SET
+    print(f"评测集：{eval_set_path}", flush=True)
+    eval_data = json.loads(eval_set_path.read_text(encoding="utf-8"))
     items = eval_data["items"]
     if args.limit > 0:
         items = items[: args.limit]
@@ -215,11 +230,31 @@ def main():
     print(f"语料：{len(children)} 子块 / {len(idx2pid)} 父块", flush=True)
 
     print("构建混合检索索引（BGE-M3 + BM25 + faiss + reranker）...", flush=True)
-    pipeline = RAGPipeline(children, top_k=12, rerank_k=4)
+    pipeline = RAGPipeline(children, top_k=12, rerank_k=4,
+                           gate_threshold=(args.gate_threshold or None))
     client = OpenAI(api_key=settings.deepseek_api_key, base_url=settings.deepseek_base_url)
 
-    # 2) 断点续跑（按 (qid, run) 维度缓存）
-    done = {} if args.fresh else _load_done(results_path)
+    # 2) 断点续跑（按 (qid, run) 维度缓存）；结果文件带 config，配置不一致直接拒绝复用（P31）
+    run_cfg = {
+        "backend": settings.llm_backend,
+        "model": str(Path(settings.local_model_path).resolve()),
+        "adapter": str(Path(settings.local_adapter_path).resolve()) if settings.local_adapter_path else "",
+        "eval_set": str(eval_set_path.resolve()),
+        "seed": args.seed,
+        "runs": args.runs,
+        "gate_threshold": args.gate_threshold,
+    }
+    done, cached_cfg = ({}, None) if args.fresh else _load_done(results_path)
+    if done:
+        if cached_cfg is None:
+            print("[缓存告警] 结果文件没有 config 元数据，无法确认是否同一配置；继续复用（新增文件会自动写入 config）。",
+                  flush=True)
+        elif cached_cfg != run_cfg:
+            raise SystemExit(
+                f"[缓存拒绝] {results_path} 由不同配置生成，拒绝复用：\n"
+                f"  缓存配置 = {cached_cfg}\n  本次配置 = {run_cfg}\n"
+                f"  换一个 --out，或加 --fresh 重跑。"
+            )
     skipped = _load_skipped()
 
     results = []
@@ -254,7 +289,13 @@ def main():
                 hit = {1: gold_pid in final_pids[:1], 3: gold_pid in final_pids[:3], 4: gold_pid in final_pids[:4]}
 
                 # LLM-as-judge 三指标（judge 固定 seed，temperature=0 本身确定）
-                faith, stmts = _score_faithfulness(client, query, answer, refs, seed=args.seed)
+                # 拒答答案（门控命中或模型自己拒）sources 为空，裁判看到空参考资料会把「资料不足」
+                # 判成 grounded=true → 白送满分，等于给误拒加分（P39）。这类样本不计入忠实度。
+                refused = is_refusal(answer)
+                if refused:
+                    faith, stmts = None, []
+                else:
+                    faith, stmts = _score_faithfulness(client, query, answer, refs, seed=args.seed)
                 rel, rel_reason = _score_relevance(client, query, answer, reference, seed=args.seed)
                 cites, n_acc, n_cit = _score_citation(client, query, answer, refs, seed=args.seed)
                 has_cit = bool(_CIT_RE.search(answer))
@@ -269,7 +310,7 @@ def main():
                     "answer": answer,
                     "sources": sources,
                     "final_parent_ids": final_pids,
-                    "faithfulness": round(faith, 4),
+                    "faithfulness": None if faith is None else round(faith, 4),
                     "statements": stmts,
                     "relevance": rel,
                     "relevance_reason": rel_reason,
@@ -277,6 +318,8 @@ def main():
                     "citation_total": n_cit,
                     "has_citation": has_cit,
                     "citations": cites,
+                    "refused": refused,
+                    "gated": bool(out["trace"].get("gated")),
                     "hit": hit,
                 }
                 results.append(row)
@@ -285,9 +328,10 @@ def main():
                 # 流式写盘 + 紧凑格式：json.dumps(indent=2) 会把全量结果物化成大字符串，
                 # 结果集增长后（带引用的 lora 路）易触发 MemoryError；json.dump 逐段写不积内存。
                 with open(results_path, "w", encoding="utf-8") as fp:
-                    json.dump({"timestamp": time.strftime("%Y-%m-%d %H:%M:%S"), "items": list(done.values())},
-                              fp, ensure_ascii=False)
-                print(f"[run{run_idx + 1}/{args.runs}] [{n}/{len(items)}] {qid} 忠={faith:.0%} 相={rel}/5 "
+                    json.dump({"timestamp": time.strftime("%Y-%m-%d %H:%M:%S"), "config": run_cfg,
+                               "items": list(done.values())}, fp, ensure_ascii=False)
+                print(f"[run{run_idx + 1}/{args.runs}] [{n}/{len(items)}] {qid} "
+                      f"忠={'—' if faith is None else f'{faith:.0%}'} 相={rel}/5 "
                       f"引={n_acc}/{n_cit} Hit@1={'Y' if hit[1] else 'N'} Hit@4={'Y' if hit[4] else 'N'}", flush=True)
             except BadRequestError as e:
                 if "Content Exists Risk" in str(e):
@@ -303,14 +347,16 @@ def main():
 
     def run_metrics(rows):
         m = len(rows)
-        r_faith = sum(x["faithfulness"] for x in rows) / m
+        # 拒答样本 faithfulness=None，不进分母（P39）
+        f_rows = [x["faithfulness"] for x in rows if x.get("faithfulness") is not None]
+        r_faith = sum(f_rows) / len(f_rows) if f_rows else 0.0
         r_rel = sum(x["relevance"] for x in rows) / m
         r_n_cit_total = sum(x["citation_total"] for x in rows)
         r_n_cit_acc = sum(x["citation_accurate"] for x in rows)
         r_cit_prec = r_n_cit_acc / r_n_cit_total if r_n_cit_total else 0.0
         r_cit_cov = sum(1 for x in rows if x["has_citation"]) / m
         r_hit = {k: sum(1 for x in rows if x["hit"][k]) / m for k in (1, 3, 4)}
-        return dict(faith=r_faith, rel=r_rel, cit_prec=r_cit_prec, cit_cov=r_cit_cov,
+        return dict(faith=r_faith, n_faith=len(f_rows), rel=r_rel, cit_prec=r_cit_prec, cit_cov=r_cit_cov,
                     n_cit_acc=r_n_cit_acc, n_cit_total=r_n_cit_total, hit=r_hit)
 
     per_run = [run_metrics([r for r in results if r["run"] == ri]) for ri in runs]
@@ -334,10 +380,17 @@ def main():
     lines.append("=" * 66)
     if skipped:
         lines.append(f"注：{len(skipped)} 条含敏感内容被 DeepSeek 审核拦截（Content Exists Risk），已跳过不计入指标：{', '.join(sorted(skipped))}")
-    lines.append(f"忠实度 Faithfulness        {faith_str}   （有依据陈述 / 总陈述）")
+    n_faith = per_run[0]["n_faith"]
+    lines.append(f"忠实度 Faithfulness        {faith_str}   （有依据陈述 / 总陈述；n={n_faith}"
+                 f"{'，已排除 ' + str(len(results) - n_faith) + ' 条拒答' if len(results) > n_faith else ''}）")
     lines.append(f"答案相关性 Answer Relevance {rel_str}/5")
     lines.append(f"引用准确率 Citation Prec.  {cit_prec_str}   （准确引用 / 总引用 = {n_cit_acc}/{n_cit_total}）")
     lines.append(f"引用覆盖率 Citation Cov.   {cit_cov_str}   （含引用的答案 / 总答案）")
+    # 域内题 gold 都在 top-4，答「资料不足」就是误拒；不单列会被算成低相关性/低忠实度，看不出真因（P38）
+    n_refuse = sum(1 for r in results if is_refusal(r.get("answer", "")))
+    if n_refuse:
+        lines.append(f"拒答（资料不足）          {n_refuse}/{len(results)} = {n_refuse/len(results):.1%}"
+                     f"   ← 域内可答题被拒 = 误拒，{', '.join(r['id'] for r in results if is_refusal(r.get('answer', '')))}")
     lines.append(f"检索 Hit@1 / Hit@3 / Hit@4 {hit_rate[1]:.1%} / {hit_rate[3]:.1%} / {hit_rate[4]:.1%}   （检索确定性，方差 0）")
     lines.append("=" * 66)
 
@@ -345,7 +398,8 @@ def main():
         lines.append("\n逐条明细（gold -> 重排 top-4 是否命中；引用 A=准确/T=总）：")
         for r in results:
             h = "".join("1" if r["hit"][1] else "·") + "".join("3" if r["hit"][3] else "·") + "".join("4" if r["hit"][4] else "·")
-            lines.append(f"[{r['id']}] 忠={r['faithfulness']:.0%} 相={r['relevance']}/5 "
+            fv = "—" if r["faithfulness"] is None else f"{r['faithfulness']:.0%}"
+            lines.append(f"[{r['id']}] 忠={fv} 相={r['relevance']}/5 "
                          f"引={r['citation_accurate']}/{r['citation_total']} hit@134={h}  {r['query']}")
     else:
         lines.append("\n各 run 指标（用于观察方差来源）：")
