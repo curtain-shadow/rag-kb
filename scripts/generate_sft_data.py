@@ -53,7 +53,7 @@ from src.parsing import get_parser
 from src.chunking import ParentChildChunker
 from src.rag import SYSTEM_PROMPT
 
-REAL_MD = Path(r"d:\个人\简历信息库.md")
+REAL_MD = Path(r"data/docs/private_corpus.md")
 EVAL_SET = Path(__file__).resolve().parent.parent / "data" / "eval_set.json"
 OUT = Path(__file__).resolve().parent.parent / "data" / "sft_data.jsonl"
 
@@ -182,7 +182,7 @@ def _append_negatives(client, pairs: list[tuple[str, frozenset[str]]], pool: lis
 def _map_to_pool(texts: set[str], pool: list[str], cutoff: float = 0.5) -> tuple[set[str], int]:
     """把旧正样本里的参考资料文本映射到当前语料父块。
 
-    为什么需要：语料（简历信息库.md）在正样本生成之后被更新过，同一个父块的新旧版本
+    为什么需要：语料（private_corpus.md）在正样本生成之后被更新过，同一个父块的新旧版本
     可能只改了几处措辞（相似度 0.9+），也可能被整段扩写（实测 RAG 项目块降到 0.63）。
     精确相等匹配会漏掉后者，导致负样本里残留 gold —— 而"资料不足"的样本一旦能答，
     就是在教模型拒答可答问题。这里用相似度兜底映射，阈值取 0.5（宁滥勿缺：

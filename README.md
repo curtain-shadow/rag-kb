@@ -124,7 +124,7 @@ python scripts/eval_rag.py --runs 3 --seed 42   # 端到端 LLM-as-judge 三指�
 复现：
 
 ```bash
-python scripts/eval_mteb.py   # 全部 6 个任务（结果缓存 C:\Users\71894\.cache\mteb，按任务原子缓存、可断点续跑）
+python scripts/eval_mteb.py   # 全部 6 个任务（结果缓存 C:\Users\<user>\.cache\mteb，按任务原子缓存、可断点续跑）
 ```
 
 ## 本地 LoRA 微调（`src/finetune/` + `scripts/train_lora.py`）

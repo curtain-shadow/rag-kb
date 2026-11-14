@@ -57,8 +57,8 @@ def make_samples() -> dict[str, Path]:
 def main():
     samples = make_samples()
 
-    # 真实数据源：简历信息库.md（MD 解析）
-    real_md = Path(r"d:\个人\简历信息库.md")
+    # 真实数据源：private_corpus.md（MD 解析）
+    real_md = Path(r"data/docs/private_corpus.md")
 
     paths = {**samples, "md": real_md}
     chunker = ParentChildChunker(child_size=512, parent_size=1536)

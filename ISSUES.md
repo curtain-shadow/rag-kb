@@ -72,7 +72,7 @@
 
 ### P03 C 盘写满
 - **现象**：C 盘 201GB 一度 100% 占用，无法写文件、Claude 写记忆失败。
-- **根因**：`C:\Users\71894\Documents` 占 32GB（主因）+ `%LOCALAPPDATA%\Temp` 6.6GB。
+- **根因**：`C:\Users\<user>\Documents` 占 32GB（主因）+ `%LOCALAPPDATA%\Temp` 6.6GB。
 - **修复**：清空 Temp（排除工具目录）；项目所有大文件（模型缓存、adapter、数据）一律放 D 盘。
 - **教训**：8GB 显存 + 笔记本环境本身就是资源受限场景，路径策略要提前规划。
 
@@ -161,7 +161,7 @@
 
 ### P34 训练语料在 SFT 数据生成后被更新，旧样本与当前父块对不上（已规避）
 - **现象（2026-11-05）**：做 P2 负样本时，想复用现有 294 条正样本的 query，但要把「gold + 答案引用的资料」从当前父块里剔除以构造"不可答"场景。按文本精确比较，**294 条里只有 58 条能定位到当前父块**，其余 236 条一条都对不上。
-- **根因**：`data/sft_data.jsonl` 生成于 10-17，源文件 `d:\个人\简历信息库.md` 之后被更新过（补了 RAG 的评测/DPO 进展等）。同一个父块的新旧版本可能只差几个词（相似度 0.99+），也可能被整段扩写——实测 RAG 项目块相似度只有 **0.63**。训练数据里保留的是**语料快照**，它不会跟着语料变。
+- **根因**：`data/sft_data.jsonl` 生成于 10-17，源文件 `data/docs/private_corpus.md` 之后被更新过（补了 RAG 的评测/DPO 进展等）。同一个父块的新旧版本可能只差几个词（相似度 0.99+），也可能被整段扩写——实测 RAG 项目块相似度只有 **0.63**。训练数据里保留的是**语料快照**，它不会跟着语料变。
 - **危害**：不显式处理的话，负样本里会残留 gold，把「资料不足」教给一个本来能答的问题——这是在训练模型**误拒**。
 - **修复/规避**：`generate_sft_data.py` 加 `_map_to_pool()`，用 `difflib` 相似度把旧资料映射到当前父块（阈值 0.5，宁滥勿缺：多排除一个干扰块无伤大雅，漏掉 gold 才污染数据），实测 **294/294 可映射**；最终仍由 DeepSeek「这 3 条资料答不了吗」校验兜底。
 - **教训**：**训练数据与语料之间没有自动一致性**。凡是"从语料生成的数据集"（SFT/DPO/评测集），都应在元数据里记下语料指纹或生成时间；语料一改，要么重生成，要么显式做映射，不能假设文本还对得上。这与 P31（缓存不随配置失效）同型：**用过的东西必须有指纹**。
@@ -309,7 +309,7 @@
 - **教训**：凭据是最小权限、用完即撤；推送流程要写进文档，别依赖记忆。
 
 ### P32 临时文件与缓存默认落在 C 盘（已修复）
-- **现象**：用户多次指出「能不使用 C 盘空间就不使用」，评测/训练每次启动都会往 `C:\Users\71894\AppData\Local\Temp` 写东西（torch inductor 编译缓存 `torchinductor_71894\`、`jieba.cache`、matplotlib 字体缓存；后台任务的 stdout 也被 harness 写到该目录）。事后看 C 盘 Temp 已堆积 **6.79 GB**。
+- **现象**：用户多次指出「能不使用 C 盘空间就不使用」，评测/训练每次启动都会往 `C:\Users\<user>\AppData\Local\Temp` 写东西（torch inductor 编译缓存 `torchinductor_<user>\`、`jieba.cache`、matplotlib 字体缓存；后台任务的 stdout 也被 harness 写到该目录）。事后看 C 盘 Temp 已堆积 **6.79 GB**。
 - **根因**：Windows 用户级 `TEMP/TMP` 指向 C 盘，所有子进程默认继承；而缓存目录是**进程启动时**由环境变量决定的，跑完再改无效。另外 `TORCH_HOME` / `MPLCONFIGDIR` / `TORCHINDUCTOR_CACHE_DIR` 都没设。
 - **修复**：新增 `scripts/run_d.bat` 包装器，启动 python 前把 `TEMP/TMP/TORCHINDUCTOR_CACHE_DIR/TRITON_CACHE_DIR/MPLCONFIGDIR/TORCH_HOME/HF_HOME/HF_HUB_CACHE/HF_DATASETS_CACHE/PIP_CACHE_DIR` 全部指向 D 盘（`D:\profession\temp`、`D:\profession\torch_cache` 等）；`HF_HOME`/`PIP_CACHE_DIR` 已在用户级环境变量里设为 D 盘。此后所有手工/AI 发起的 python 任务一律 `run_d.bat <脚本> <参数>`，需 `Start-Process` 脱离会话时先在同一个 PowerShell 调用里设 `$env:TEMP` 再启动（子进程继承）。
 - **附带发现（不属于本项目）**：C 盘 Temp 里 3.2 GB 是 Visual Studio 安装器缓存（`yiy3djda`），另有 30 个 141.7 MB 的随机名解包目录（约 4.2 GB），均为本机其他软件产物；本项目自身在 C 盘的真实占用 < 50 MB。

@@ -12,7 +12,7 @@ from src.parsing import get_parser
 from src.chunking import ParentChildChunker
 from src.retrieval import HybridRetriever
 
-REAL_MD = Path(r"d:\个人\简历信息库.md")
+REAL_MD = Path(r"data/docs/private_corpus.md")
 
 QUERIES = [
     "深度RAG知识库项目用了哪些技术栈？",

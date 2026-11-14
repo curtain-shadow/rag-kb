@@ -17,7 +17,7 @@ from src.parsing import get_parser
 from src.chunking import ParentChildChunker
 from src.retrieval import DenseIndex, HybridRetriever, MilvusIndex
 
-REAL_MD = Path(r"d:\个人\简历信息库.md")
+REAL_MD = Path(r"data/docs/private_corpus.md")
 
 QUERY = "智能客服多智能体Agent用什么框架实现？"
 
