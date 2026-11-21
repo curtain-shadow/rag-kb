@@ -16,6 +16,8 @@ data/refusal_*
 data/gate_feasibility.*
 data/multihop_probe.*
 data/multihop_links.*
+data/router_features.json
+data/router_analysis.*
 
 # 评测结果/报告/对比（体积大且可复跑）
 data/eval_results*.json
